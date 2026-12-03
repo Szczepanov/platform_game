@@ -37,33 +37,21 @@ WINDOW_WIDTH = 800
 WINDOW_HEIGHT = 400
 GAME_TITLE = "Racer!"
 
-# Generate random keys for players (a-z, 0-9) - lazy initialization
-AVAILABLE_KEYS = []
-PLAYER1_KEYS = []
-PLAYER2_KEYS = []
-PLAYER3_KEYS = []
-RACER_PLAYERS = []
+RACER_KEY_CHARS = string.ascii_lowercase + string.digits
 
 
-def initialize_racer_keys():
-    """Initialize racer keys after pygame is properly initialized"""
-    global AVAILABLE_KEYS, PLAYER1_KEYS, PLAYER2_KEYS, PLAYER3_KEYS, RACER_PLAYERS
+def generate_racer_key_sets(num_sets=3, rng=random):
+    """Return ``num_sets`` disjoint, randomly shuffled racer key sequences.
 
-    if AVAILABLE_KEYS:  # Already initialized
-        return
-
-    # Generate keys and mutate lists in place
-    new_keys = [pygame.key.key_code(c) for c in string.ascii_lowercase + string.digits]
-    AVAILABLE_KEYS.extend(new_keys)
-
-    all_keys = random.sample(AVAILABLE_KEYS, len(AVAILABLE_KEYS))
-    third = len(all_keys) // 3
-
-    PLAYER1_KEYS.extend(all_keys[:third])  # First third for player 1
-    PLAYER2_KEYS.extend(all_keys[third : 2 * third])  # Second third for player 2
-    PLAYER3_KEYS.extend(all_keys[2 * third :])  # Third third for player 3
-
-    RACER_PLAYERS.extend([PLAYER1_KEYS, PLAYER2_KEYS, PLAYER3_KEYS])
+    Called per race so every race gets a fresh layout. Requires pygame to be
+    initialised (``pygame.key.key_code``).
+    """
+    if num_sets < 1:
+        raise ValueError("num_sets must be at least 1")
+    keys = [pygame.key.key_code(c) for c in RACER_KEY_CHARS]
+    shuffled = rng.sample(keys, len(keys))
+    size = len(shuffled) // num_sets
+    return tuple(tuple(shuffled[i * size : (i + 1) * size]) for i in range(num_sets))
 
 
 # Racer Game settings
@@ -74,3 +62,18 @@ WINNER_DISPLAY_TIME = 2000  # milliseconds
 # Platformer Game settings
 POWERUP_SPAWN_INTERVAL = 3
 MAX_POWERUPS = 3  # Maximum number of powerups that can be on screen simultaneously
+
+# Shared 4-key layouts for the newer games (same clusters and colours as PLAYERS).
+# Index 0 = player 1. "up"/"down"/"left"/"right" are the four keys of each cluster;
+# games map them to actions (e.g. Bounce Tanks: left/right turn, up drive, down fire).
+PLAYER_COLORS = (RED, BLUE, GRAY)
+FOUR_KEY_CONTROLS = (
+    {
+        "up": pygame.K_UP,
+        "down": pygame.K_DOWN,
+        "left": pygame.K_LEFT,
+        "right": pygame.K_RIGHT,
+    },
+    {"up": pygame.K_w, "down": pygame.K_s, "left": pygame.K_a, "right": pygame.K_d},
+    {"up": pygame.K_i, "down": pygame.K_k, "left": pygame.K_j, "right": pygame.K_l},
+)

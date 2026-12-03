@@ -2,33 +2,35 @@ import pygame
 
 from utils.constants import (
     BLACK,
-    BLUE,
     FINISH_LINE_X,
     FPS,
     GAME_TITLE,
-    GRAY,
     GREEN,
+    PLAYER_COLORS,
     PLAYER_HEIGHT,
     PLAYER_MOVE_DISTANCE,
     PLAYER_WIDTH,
     PLAYERS_START_X,
     PLAYERS_START_Y,
-    RACER_PLAYERS,
-    RED,
     WHITE,
     WINDOW_HEIGHT,
     WINDOW_WIDTH,
     WINNER_DISPLAY_TIME,
-    initialize_racer_keys,
+    generate_racer_key_sets,
 )
+from utils.runtime import get_font, quit_app, wait_with_events
+
+MAX_PLAYERS = len(PLAYER_COLORS)
 
 
 class Player:
     def __init__(self, x, y, color, keys):
+        if not keys:
+            raise ValueError("a racer needs at least one key")
         self.pos = x
         self.y = y
         self.color = color
-        self.keys = keys
+        self.keys = tuple(keys)
         self.current_key = 0
         self.width = PLAYER_WIDTH
         self.height = PLAYER_HEIGHT
@@ -51,35 +53,28 @@ class Player:
 
 class RacerGame:
     def __init__(self, screen, num_players=2):
-        pygame.init()
         self.width = WINDOW_WIDTH
         self.height = WINDOW_HEIGHT
         self.screen = screen
+        self.clock = pygame.time.Clock()
+        self.font = get_font(36)
+        self.winner_font = get_font(74)
         pygame.display.set_caption(GAME_TITLE)
 
-        # Initialize racer keys after pygame is properly initialized
-        initialize_racer_keys()
-
-        # Initialize players
-        player_colors = [RED, BLUE, GRAY]
+        num_players = max(1, min(MAX_PLAYERS, num_players))
+        # Fresh random layout for every race.
+        key_sets = generate_racer_key_sets(MAX_PLAYERS)
         self.players = [
-            Player(
-                PLAYERS_START_X, PLAYERS_START_Y[i], player_colors[i], RACER_PLAYERS[i]
-            )
+            Player(PLAYERS_START_X, PLAYERS_START_Y[i], PLAYER_COLORS[i], key_sets[i])
             for i in range(num_players)
         ]
-
-        # Finish line
         self.finish_line = FINISH_LINE_X
 
     def draw(self):
         self.screen.fill(WHITE)
-
-        # Draw players
         for player in self.players:
             player.draw(self.screen)
 
-        # Draw finish line
         pygame.draw.line(
             self.screen,
             BLACK,
@@ -88,56 +83,59 @@ class RacerGame:
             2,
         )
 
-        # Display next keys to press
-        font = pygame.font.Font(None, 36)
         for i, player in enumerate(self.players):
-            text = font.render(
-                f"Player {i + 1}: Press {pygame.key.name(player.get_next_key())}",
-                True,
-                player.color,
+            key_name = pygame.key.name(player.get_next_key())
+            text = self.font.render(
+                f"Player {i + 1}: Press {key_name}", True, player.color
             )
-            text_x = player.pos - text.get_width() // 4
-            text_y = player.y - 30  # Position text above rectangle
-            self.screen.blit(text, (text_x, text_y))
+            text_x = max(0, min(player.pos, self.width - text.get_width()))
+            self.screen.blit(text, (text_x, player.y - 30))
 
+    def find_winners(self):
+        """1-based numbers of every player past the finish line (empty if none)."""
+        return [
+            i + 1
+            for i, player in enumerate(self.players)
+            if player.pos >= self.finish_line
+        ]
+
+    def handle_key(self, key):
+        for player in self.players:
+            if player.is_correct_key(key):
+                player.move(PLAYER_MOVE_DISTANCE)
+
+    def show_winners(self, winners):
+        self.draw()
+        if len(winners) == 1:
+            message = f"Player {winners[0]} wins!"
+        else:
+            message = "Tie: " + " & ".join(f"P{w}" for w in winners)
+        text = self.winner_font.render(message, True, GREEN)
+        self.screen.blit(
+            text, (self.width // 2 - text.get_width() // 2, self.height // 2)
+        )
         pygame.display.flip()
+        wait_with_events(self.clock, WINNER_DISPLAY_TIME, FPS)
 
     def run(self):
-        running = True
-        winner = None
-
-        while running:
+        while True:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    return
+                    quit_app()
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         return
-                    # Handle player keys
-                    for player in self.players:
-                        if player.is_correct_key(event.key):
-                            player.move(PLAYER_MOVE_DISTANCE)
+                    self.handle_key(event.key)
 
-            # Check for winner
-            for i, player in enumerate(self.players):
-                if player.pos >= self.finish_line and not winner:
-                    winner = f"Player {i + 1}"
-
-            if winner:
-                font = pygame.font.Font(None, 74)
-                text = font.render(f"{winner} wins!", True, GREEN)
-                self.screen.blit(text, (self.width // 2 - 150, self.height // 2))
-                pygame.display.flip()
-                pygame.time.wait(WINNER_DISPLAY_TIME)
-                running = False
+            winners = self.find_winners()
+            if winners:
+                self.show_winners(winners)
+                return
 
             self.draw()
-            pygame.time.Clock().tick(FPS)
-
-        pygame.quit()
-        return
+            pygame.display.flip()
+            self.clock.tick(FPS)
 
 
 def race_game(screen, num_players=2):
-    game = RacerGame(screen, num_players)
-    game.run()
+    RacerGame(screen, num_players).run()

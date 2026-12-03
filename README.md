@@ -4,17 +4,23 @@ A collection of retro-style minigames built with Python and Pygame. This project
 
 ## Available Games
 
-- **Platformer**: A classic platforming adventure suitable for 1-2 players.
-- **Race Game**: A top-down racing game.
-- **Jump Game**: A vertical jumping challenge.
-- **Catcher**: Catch falling objects to score points.
-- **Cooperative**: A "Jumpy Tower" cooperative platformer where players must work together.
+- **Platformer**: Collect coins and power-ups while dodging platforms (1-3 players).
+- **Race Game**: A typing race: press your next shown key to move toward the finish line.
+- **Jump Game**: Flap through gaps between pipes with shared lives.
+- **Catcher**: Catch falling coins, avoid bombs, grab power-ups (30-second rounds).
+- **Jumpy Tower**: A cooperative climbing platformer where players boost each other.
+- **Snake Arena**: Competitive snake battle over best-of-5 rounds (2-3 snakes; its own keys: P1 WASD, P2 arrows, P3 TFGH).
+- **Bounce Tanks**: Top-down tank duels with shells that bounce off walls; first to 5 round wins.
+- **Paint Party**: Paint the most floor tiles in 60 seconds; grab pick-ups, nobody gets knocked out.
+- **Blob Volley**: Side-view volleyball for 1v1 or 2v1 (the solo blob is bigger).
+- **Hot Potato Bomb**: Pass the ticking bomb by bumping into others before it pops.
+
+Bounce Tanks, Paint Party, Blob Volley and Hot Potato Bomb fill empty spots with computer-controlled bots. Snake Arena always needs at least two keyboard players.
 
 ## Requirements
 
-- Python 3.8+
+- Python 3.10+
 - Pygame
-- Numpy
 
 ## Installation
 
@@ -41,7 +47,19 @@ python game/main.py
 ## Controls
 
 The game supports keyboard controls.
-- **Menu Navigation**: Arrow keys to select game and number of players. Enter to start.
+- **Menu Navigation**: UP/DOWN to select a game, LEFT/RIGHT for the number of players, ENTER to start, ESC to quit.
+- **In a game**: ESC returns to the menu; closing the window quits the app.
 - **Player 1**: Arrow keys (usually).
 - **Player 2**: WASD keys (usually).
-*Specific controls may vary per minigame.*
+- **Player 3**: IJKL keys (usually).
+*Specific controls may vary per minigame; each newer game shows them before the round starts.*
+
+## Development
+
+```bash
+uv sync          # install runtime + dev dependencies (pytest, ruff)
+uv run pytest    # run the test suite headless
+uv run ruff check . && uv run ruff format --check .
+```
+
+The same commands are available as `make test`, `make lint` and `make format`.

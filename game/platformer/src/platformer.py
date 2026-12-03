@@ -1,5 +1,4 @@
 import random
-import sys
 import time
 from typing import Any, Dict, List
 
@@ -7,6 +6,7 @@ import pygame
 
 from common import PowerUpType
 from utils.constants import (
+    FPS,
     GREEN,
     MAX_POWERUPS,
     ORANGE,
@@ -18,6 +18,9 @@ from utils.constants import (
     WHITE,
     YELLOW,
 )
+from utils.runtime import quit_app
+
+PLAYER_SPAWN_MARGIN = 50
 
 
 class SwitchPlayers(PowerUpType):
@@ -249,7 +252,8 @@ class Game:
         platforms: List[Platform] = None,
     ):
         self.level = 1
-        self.active_powerups = {}  # Dictionary to track multiple active powerups {powerup_type: start_time}
+        # {powerup_instance: start_time} for every currently active power-up
+        self.active_powerups = {}
         self.total_score = 0
         self.best_score = self.total_score
         self.players = [] if players is None else players
@@ -353,17 +357,17 @@ class Game:
     def reset_player_controls(self):
         """Reset all player controls to their original values."""
         for player in self.players:
-            player.controls = player.original_controls
+            player.set_controls(player.original_controls)
 
     def update(self):
-        """Advances game state by spawning platforms, updating entities, and handling collisions and power-ups."""
+        """Advance one frame: spawn platforms, update entities, resolve collisions."""
         self.spawn_platforms()
 
         # Update each platform's blinking state
         for platform in self.platforms:
             platform.update()
 
-        for player_nr, player in enumerate(self.players):
+        for player in self.players:
             player.update()
             for platform in self.platforms:
                 if pygame.sprite.collide_rect(player, platform):
@@ -373,10 +377,10 @@ class Game:
                         and time.time() - start_time <= 10
                         for powerup_instance, start_time in self.active_powerups.items()
                     )
-                    # Only reset the game if the platform is not blinking and player is not invincible
+                    # Reset only on a solid (non-blinking) platform when not invincible
                     if not platform.blinking and not invincibility_active:
                         self.reset_game()
-            for power_up in self.power_ups:
+            for power_up in list(self.power_ups):
                 if pygame.sprite.collide_rect(player, power_up):
                     self.active_powerups[power_up.powerup_type] = (
                         time.time()
@@ -407,7 +411,7 @@ class Game:
                         for p in self.players:
                             p.change_shape_and_size(shape, scale_factor)
 
-                    # After applying new powerup effects, ensure CoinSize coins stay 3x bigger and DoubleScore coins stay orange if still active
+                    # Re-apply still-active coin effects (3x size, orange colour)
                     double_score_active = any(
                         isinstance(powerup_instance, DoubleScore)
                         for powerup_instance in self.active_powerups.keys()
@@ -452,7 +456,7 @@ class Game:
                         p.reset_shape_and_size()
                 del self.active_powerups[powerup_instance]
 
-            for coin in self.coins:
+            for coin in list(self.coins):
                 if pygame.sprite.collide_rect(player, coin):
                     # Check if DoubleScore is active
                     double_score_active = any(
@@ -483,8 +487,7 @@ class Game:
             player.rect.x = SCREEN_WIDTH // 2
             player.rect.y = SCREEN_HEIGHT // 2
             player.vel_y = 0
-            if player.controls != player.original_controls:
-                player.controls = player.original_controls
+            player.set_controls(player.original_controls)
         # Clear coins and power-ups
         self.coins.clear()
         self.power_ups.clear()
@@ -500,7 +503,7 @@ def platformer_game(screen, num_players=2):
     players_list = list(PLAYERS.items())
     players = [
         Player(
-            SCREEN_WIDTH // random.randint(1, 8),
+            random.randint(PLAYER_SPAWN_MARGIN, SCREEN_WIDTH - PLAYER_SPAWN_MARGIN),
             SCREEN_HEIGHT // 3,
             p_controls,
             p_color,
@@ -513,11 +516,11 @@ def platformer_game(screen, num_players=2):
     # Create game instance
     game = Game(players=players)
     # Main game loop
-    running = True
-    while running:
+    clock = pygame.time.Clock()
+    while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                return
+                quit_app()
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     return
@@ -558,7 +561,4 @@ def platformer_game(screen, num_players=2):
         screen.blit(best_text, (SCREEN_WIDTH - 150 - score_text.get_width() - 10, 10))
 
         pygame.display.flip()
-        pygame.time.Clock().tick(60)
-
-    pygame.quit()
-    sys.exit()
+        clock.tick(FPS)

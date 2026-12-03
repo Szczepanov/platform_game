@@ -1,8 +1,21 @@
 .PHONY: venv
 venv:
-	uv venv .venv --python 3.12
-	uv pip install -r requirements.txt	
+	uv sync
 
 .PHONY: run
 run:
-	uv run game/main.py
+	uv run python game/main.py
+
+.PHONY: test
+test:
+	uv run pytest
+
+.PHONY: lint
+lint:
+	uv run ruff check .
+	uv run ruff format --check .
+
+.PHONY: format
+format:
+	uv run ruff check --fix .
+	uv run ruff format .

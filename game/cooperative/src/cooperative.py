@@ -1,11 +1,12 @@
 import math
 import random
-import sys
 
 import pygame
-from game.utils.constants import (
+
+from utils.constants import (
     BLACK,
     BLUE,
+    FPS,
     GRAY,
     GREEN,
     RED,
@@ -14,6 +15,7 @@ from game.utils.constants import (
     WHITE,
     YELLOW,
 )
+from utils.runtime import get_font, quit_app
 
 # Cooperative platformer specific constants
 GRAVITY = 0.8
@@ -22,6 +24,9 @@ MOVE_SPEED = 5
 SLIDE_SPEED_MULTIPLIER = 1.5
 SLIDE_DURATION = 30  # frames
 SLIDE_COOLDOWN = 45  # frames
+PLAYER_SPAWN_X = (300, 500, 400)
+BOOST_SCORE_BONUS = 50
+SCORE_POWERUP_BONUS = 250
 MOMENTUM_THRESHOLD = 1.5  # seconds of running for meaningful jump boost
 MOMENTUM_BUILD_RATE = 1 / 60  # momentum per frame while running
 MOMENTUM_DECAY_RATE = 0.2  # momentum decay rate (reduced from 0.5 for slower decay)
@@ -193,7 +198,7 @@ class Player:
 
         if (
             is_jump_pressed
-            and self.on_ground
+            and (self.on_ground or self.ground_coyote_timer > 0)
             and not self.is_sliding
             and not self.boosting
             and not is_boost_pressed
@@ -206,6 +211,7 @@ class Player:
                 self.momentum = 0
 
             self.vel_y = JUMP_STRENGTH * jump_multiplier
+            self.ground_coyote_timer = 0  # no second jump from the same ledge
 
         # Reset boost flag after processing
         self.boosting = False
@@ -295,7 +301,7 @@ class Player:
                 self.boost_display_timer = 0
 
     def check_slide_boost(self, other_players):
-        """Check for cooperative slide boost - sliding into another player gives them speed"""
+        """Slide boost: sliding into another player gives them speed."""
         if self.is_sliding:
             for other_player in other_players:
                 if other_player.player_id != self.player_id and other_player.alive:
@@ -335,36 +341,22 @@ class Player:
             closest_player = None
             min_distance = float("inf")
 
-            print(f"\n=== Player {self.player_id} attempting boost ===")
-            print(f"Player {self.player_id} position: ({self.x}, {self.y})")
-
             for other_player in other_players:
                 if other_player.player_id != self.player_id and other_player.alive:
                     distance = math.sqrt(
                         (self.x - other_player.x) ** 2 + (self.y - other_player.y) ** 2
-                    )
-                    print(
-                        f"Distance to player {other_player.player_id}: {distance:.2f} (position: {other_player.x}, {other_player.y})"
                     )
                     if distance < 50 and distance < min_distance:
                         min_distance = distance
                         closest_player = other_player
 
             if closest_player:
-                print(
-                    f"-> Boosting player {closest_player.player_id} (closest at {min_distance:.2f})"
-                )
-                print(
-                    f"Before boost: Player {self.player_id} vel_y: {self.vel_y}, Player {closest_player.player_id} vel_y: {closest_player.vel_y}"
-                )
                 closest_player.vel_y = JUMP_STRENGTH * 1.5  # Super jump
-                print(
-                    f"After boost: Player {self.player_id} vel_y: {self.vel_y}, Player {closest_player.player_id} vel_y: {closest_player.vel_y}"
-                )
+                # Don't let a held jump key + coyote time overwrite the boost.
+                closest_player.ground_coyote_timer = 0
                 self.boost_cooldown = 42  # 0.7 second cooldown (30% reduction from 60)
                 return True
             else:
-                print("-> No valid target to boost (no one within 50 units)")
                 # Reset boost flag if no target found
                 self.boosting = False
         return False
@@ -459,7 +451,7 @@ class Player:
                 screen, YELLOW, (int(self.x + self.width // 2), int(self.y - 15)), 5
             )
             # Draw boost prompt with background to prevent flicker
-            font_small = pygame.font.Font(None, 20)
+            font_small = get_font(20)
             boost_key_map = {1: "S", 2: "DOWN", 3: "K"}
             boost_key = boost_key_map.get(self.player_id, "?")
             prompt_text = font_small.render(f"Press {boost_key}", True, YELLOW)
@@ -535,13 +527,14 @@ class PowerUp:
             )
 
 
-def cooperative_platformer_game(screen, num_players=1):
+def play_cooperative_round(screen, num_players):
+    """Play until game over. Returns True if the players asked to restart."""
     clock = pygame.time.Clock()
-    font = pygame.font.Font(None, 36)
+    font = get_font(36)
 
     # Initialize players (spawn just above the starting platform)
     player1 = Player(
-        300,
+        PLAYER_SPAWN_X[0],
         480,
         BLUE,
         {
@@ -553,14 +546,11 @@ def cooperative_platformer_game(screen, num_players=1):
         1,
     )
     players = [player1]
-    print(
-        f"After init: player1 ID: {player1.player_id}, color: {player1.color}, controls: {player1.controls}"
-    )
 
     # Add second player if num_players is 2
     if num_players > 1:
         player2 = Player(
-            500,
+            PLAYER_SPAWN_X[1],
             480,
             RED,
             {
@@ -572,14 +562,11 @@ def cooperative_platformer_game(screen, num_players=1):
             2,
         )
         players.append(player2)
-        print(
-            f"After init: player2 ID: {player2.player_id}, color: {player2.color}, controls: {player2.controls}"
-        )
 
     # Add third player if num_players is 3
     if num_players > 2:
         player3 = Player(
-            400,
+            PLAYER_SPAWN_X[2],
             480,
             GREEN,
             {
@@ -591,14 +578,12 @@ def cooperative_platformer_game(screen, num_players=1):
             3,
         )
         players.append(player3)
-        print(
-            f"After init: player3 ID: {player3.player_id}, color: {player3.color}, controls: {player3.controls}"
-        )
 
     # Game state
     platforms = []
     scroll_offset = 0  # How much the screen has scrolled
     score = 0
+    banked_height_score = 0  # height score kept from lives already lost
     coop_bonus = 1
     game_over = False
     shared_lives = 3  # Following existing project pattern
@@ -613,63 +598,27 @@ def cooperative_platformer_game(screen, num_players=1):
 
     running = True
     while running:
-        dt = clock.tick(60)
+        clock.tick(FPS)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_app()
             elif event.type == pygame.KEYDOWN and not game_over:
                 if event.key == pygame.K_ESCAPE:
-                    return
-                # Cooperative boost mechanics
-                elif event.key == pygame.K_s:  # Player 1 boost
-                    # Find player 1 by ID (should be the blue player)
-                    player1 = None
-                    for p in players:
-                        if p.player_id == 1:
-                            player1 = p
-                            break
-                    if player1:
-                        print(
-                            f"S key pressed - calling boost on player1 (ID: {player1.player_id})"
-                        )
-                        if player1.boost_other_player(players):
-                            score += 50
-                elif event.key == pygame.K_DOWN and num_players > 1:  # Player 2 boost
-                    # Find player 2 by ID (should be the red player)
-                    player2 = None
-                    for p in players:
-                        if p.player_id == 2:
-                            player2 = p
-                            break
-                    if player2:
-                        print(
-                            f"DOWN key pressed - calling boost on player2 (ID: {player2.player_id})"
-                        )
-                        if player2.boost_other_player(players):
-                            score += 50
-                elif event.key == pygame.K_k and num_players == 3:  # Player 3 boost
-                    # Find player 3 by ID (should be the green player)
-                    player3 = None
-                    for p in players:
-                        if p.player_id == 3:
-                            player3 = p
-                            break
-                    if player3:
-                        print(
-                            f"K key pressed - calling boost on player3 (ID: {player3.player_id})"
-                        )
-                        if player3.boost_other_player(players):
-                            score += 50
+                    return False
+                # Cooperative boost: each player's own boost key
+                for booster in players:
+                    if event.key == booster.controls["boost"]:
+                        if booster.boost_other_player(players):
+                            booster.score += BOOST_SCORE_BONUS
             elif event.type == pygame.KEYDOWN and game_over:
                 if event.key == pygame.K_SPACE:
-                    return cooperative_platformer_game(screen, num_players)
+                    return True
                 elif event.key == pygame.K_ESCAPE:
-                    return
+                    return False
 
         if not game_over:
-            # Check if game should start scrolling (when any player reaches 75% screen height)
+            # Start scrolling once any player climbs into the top quarter
             if not game_started:
                 highest_player = min(players, key=lambda p: p.y)
                 if (
@@ -681,7 +630,9 @@ def cooperative_platformer_game(screen, num_players=1):
             if game_started:
                 # Calculate dynamic scroll speed based on score
                 # 0.1% increase per point (base speed 2, so 0.002 per point)
-                speed_multiplier = 1 + (score * 0.001)
+                # Difficulty follows climbed height only, so bonuses and banked
+                # score from earlier lives don't speed up the scroll.
+                speed_multiplier = 1 + (int(scroll_offset * 0.1) * 0.001)
                 dynamic_scroll_speed = SCROLL_SPEED * speed_multiplier
 
                 # Cap the maximum scroll speed to prevent it from becoming impossible
@@ -707,8 +658,10 @@ def cooperative_platformer_game(screen, num_players=1):
                     game_over = True
                 else:
                     # Reset players and continue
+                    banked_height_score += int(scroll_offset * 0.1)
                     for i, player in enumerate(players):
-                        player.x = 300 + i * 200
+                        player.x = PLAYER_SPAWN_X[i]
+                        player.momentum = 0
                         player.y = 480  # Match new spawn height
                         player.vel_x = 0
                         player.vel_y = 0
@@ -755,7 +708,7 @@ def cooperative_platformer_game(screen, num_players=1):
                                 f"P{player.player_id} picked Momentum Boost!"
                             )
                         elif powerup.powerup_type == "score":
-                            score += 250
+                            player.score += SCORE_POWERUP_BONUS
                             pickup_message = f"P{player.player_id} picked Score Boost!"
 
                         pickup_message_timer = 120
@@ -765,7 +718,7 @@ def cooperative_platformer_game(screen, num_players=1):
             coop_bonus = check_cooperative_platforms(players, platforms, scroll_offset)
 
             # Update score based on height
-            height_score = int(scroll_offset * 0.1)
+            height_score = banked_height_score + int(scroll_offset * 0.1)
             total_player_score = sum(p.score for p in players)
             score = (height_score + total_player_score) * coop_bonus
 
@@ -820,7 +773,7 @@ def cooperative_platformer_game(screen, num_players=1):
             bonus_text = font.render(f"COOP x{coop_bonus}!", True, YELLOW)
             screen.blit(bonus_text, (10, 90))
 
-        font_small = pygame.font.Font(None, 24)
+        font_small = get_font(24)
 
         # Explain green platforms and powerups
         coop_help_text = font_small.render(
@@ -892,7 +845,10 @@ def cooperative_platformer_game(screen, num_players=1):
 
         pygame.display.flip()
 
-    return
+
+def cooperative_platformer_game(screen, num_players=1):
+    while play_cooperative_round(screen, num_players):
+        pass
 
 
 def generate_initial_platforms(platforms):
@@ -900,13 +856,15 @@ def generate_initial_platforms(platforms):
     platforms.append(Platform(0, 500, SCREEN_WIDTH, PLATFORM_HEIGHT))
 
     # Generate just enough platforms for the starting screen (8-10 platforms)
-    last_x = SCREEN_WIDTH // 2
     last_y = 500
 
     # Generate platforms to fill about 2 screens worth of initial gameplay
     # 20% more platforms at lower levels (increased from 9 to 11)
     target_platforms = 11
-    for i in range(target_platforms):
+    created = 0
+    attempts = 0
+    while created < target_platforms and attempts < target_platforms * 20:
+        attempts += 1
         # Use lane-based horizontal positioning for better distribution
         lanes = [150, 300, 450, 600]  # 4 horizontal lanes
         target_lane = random.choice(lanes)
@@ -942,11 +900,8 @@ def generate_initial_platforms(platforms):
             platforms.append(
                 Platform(x, y, platform_width, PLATFORM_HEIGHT, platform_type)
             )
-            last_x = x
             last_y = y
-        else:
-            # Try again if position is invalid
-            i -= 1
+            created += 1
 
 
 def generate_new_platforms(platforms, scroll_offset):

@@ -1,5 +1,4 @@
 import random
-import sys
 
 import pygame
 
@@ -7,6 +6,7 @@ from utils.constants import (
     BLUE,
     GRAY,
     GREEN,
+    ORANGE,
     PLAYERS,
     RED,
     SCREEN_HEIGHT,
@@ -14,6 +14,7 @@ from utils.constants import (
     WHITE,
     YELLOW,
 )
+from utils.runtime import get_font, quit_app
 
 
 class Bird:
@@ -160,8 +161,9 @@ class Pipe:
 
 
 def floppy_bird_game(screen, num_players=2):
+    """Play one game. Returns True if the players asked to restart."""
     clock = pygame.time.Clock()
-    font = pygame.font.Font(None, 36)
+    font = get_font(36)
 
     # Initialize birds
     birds = []
@@ -187,23 +189,22 @@ def floppy_bird_game(screen, num_players=2):
 
     running = True
     while running:
-        dt = clock.tick(60)
+        clock.tick(60)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_app()
             elif event.type == pygame.KEYDOWN and not game_over:
                 if event.key == pygame.K_ESCAPE:
-                    return
+                    return False
                 for bird in birds:
                     if event.key == bird.controls["up"]:
                         bird.jump()
             elif event.type == pygame.KEYDOWN and game_over:
                 if event.key == pygame.K_SPACE:
-                    return floppy_bird_game(screen, num_players)
+                    return True
                 elif event.key == pygame.K_ESCAPE:
-                    return
+                    return False
 
         if not game_over:
             # Update cooldowns and timers
@@ -232,7 +233,7 @@ def floppy_bird_game(screen, num_players=2):
                         second_last_pipe = pipes[-2]
                         powerup_x = (last_pipe.x + second_last_pipe.x) // 2
 
-                        # Spawn powerup in safe area (middle of screen, no pipes above/below)
+                        # Spawn powerup mid-screen, between pipes (always reachable)
                         powerup_y = (
                             SCREEN_HEIGHT // 2
                         )  # Center of screen is always safe
@@ -351,7 +352,7 @@ def floppy_bird_game(screen, num_players=2):
         # Draw player controls
         controls_y = 100
         for i, bird in enumerate(birds):
-            control_text = pygame.font.Font(None, 24).render(
+            control_text = get_font(24).render(
                 f"Player {i + 1}: {pygame.key.name(bird.controls['up']).upper()}",
                 True,
                 bird.color,
@@ -360,7 +361,7 @@ def floppy_bird_game(screen, num_players=2):
 
         # Draw collection message
         if collection_message_timer > 0:
-            message_font = pygame.font.Font(None, 48)
+            message_font = get_font(48)
             message_color = (
                 RED
                 if "EXTRA LIFE" in collection_message
@@ -406,8 +407,7 @@ def floppy_bird_game(screen, num_players=2):
 
         pygame.display.flip()
 
-    return
-
 
 def jumper_game(screen, num_players=2):
-    floppy_bird_game(screen, num_players)
+    while floppy_bird_game(screen, num_players):
+        pass

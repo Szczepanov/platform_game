@@ -1,5 +1,4 @@
 import random
-import sys
 from dataclasses import dataclass
 
 import pygame
@@ -17,6 +16,7 @@ from utils.constants import (
     WHITE,
     YELLOW,
 )
+from utils.runtime import get_font, quit_app
 
 GRID_WIDTH = 40
 GRID_HEIGHT = 28
@@ -49,6 +49,7 @@ START_SPEED = 8.0
 MAX_SPEED = 13.0
 SPEED_STEP_SECONDS = 20
 FPS = 60
+MAX_FRAME_SECONDS = 0.1  # cap catch-up after a stall (e.g. window drag)
 
 PLAYER_COLORS = [RED, BLUE, GRAY, GREEN]
 
@@ -256,6 +257,24 @@ def apply_damage(snake, players, now_seconds):
     snake.invulnerable_until = now_seconds + INVULNERABLE_SECONDS
 
 
+def relocate_if_out_of_bounds(snake, players):
+    """Move a snake whose head left the board back to a safe spot.
+
+    Damage is decided elsewhere; this only covers the cases where a hit did not
+    respawn the snake (shield absorbed it, or the snake was invulnerable).
+    """
+    if not snake.alive or not snake.body or in_bounds(snake.body[0]):
+        return False
+    if not find_safe_position_for_snake(snake, players):
+        preferred_head, preferred_dir = SPAWN_DATA[snake.player_id - 1]
+        snake.body = create_body_from_head(
+            preferred_head, preferred_dir, MIN_SURVIVE_LENGTH
+        )
+        snake.direction = preferred_dir
+        snake.next_direction = preferred_dir
+    return True
+
+
 def apply_powerup(snake, powerup_type, now_seconds):
     if powerup_type == POWERUP_SPEED:
         snake.speed_boost_until = (
@@ -336,7 +355,7 @@ def draw_powerup_marker(screen, powerup):
     elif powerup.power_type == POWERUP_SHIELD:
         pygame.draw.circle(screen, WHITE, inner.center, max(3, inner.width // 2), 2)
     elif powerup.power_type == POWERUP_DOUBLE_FOOD:
-        font = pygame.font.Font(None, 16)
+        font = get_font(16)
         label = font.render("2x", True, WHITE)
         screen.blit(
             label,
@@ -359,8 +378,8 @@ def draw_event_visual(screen, active_event):
 
 
 def draw_powerup_legend(screen):
-    font = pygame.font.Font(None, 22)
-    tiny = pygame.font.Font(None, 14)
+    font = get_font(22)
+    tiny = get_font(14)
     legend_x = BOARD_X + BOARD_WIDTH + 10
     legend_y = BOARD_Y + 14
     screen.blit(font.render("Powerups", True, WHITE), (legend_x, legend_y))
@@ -446,8 +465,8 @@ def draw_hud(
     now_seconds,
     active_event,
 ):
-    hud_font = pygame.font.Font(None, 28)
-    small_font = pygame.font.Font(None, 24)
+    hud_font = get_font(28)
+    small_font = get_font(24)
     timer_text = hud_font.render(
         f"Round {round_index}/{MAX_ROUNDS}  Time: {round_time_left}", True, WHITE
     )
@@ -487,8 +506,8 @@ def draw_hud(
 
 
 def draw_center_message(screen, message, sub_message=None):
-    title_font = pygame.font.Font(None, 68)
-    sub_font = pygame.font.Font(None, 36)
+    title_font = get_font(68)
+    sub_font = get_font(36)
     title = title_font.render(message, True, WHITE)
     screen.blit(
         title,
@@ -611,6 +630,11 @@ def resolve_bites(players, now_seconds):
             if attacker_head not in defender.body[1:]:
                 continue
 
+            # A bite is never self-damage, even if nothing can be stolen. The
+            # cooldown applies either way, so lingering inside a body is still
+            # punished on the following ticks.
+            bite_immunity.add(attacker.player_id)
+            attacker.bite_cooldown_until = now_seconds + BITE_COOLDOWN_SECONDS
             stealable = max(0, len(defender.body) - MIN_SURVIVE_LENGTH)
             stolen = min(BITE_SEGMENTS, stealable)
             if stolen <= 0:
@@ -618,8 +642,6 @@ def resolve_bites(players, now_seconds):
 
             defender.body = defender.body[:-stolen]
             attacker.pending_growth += stolen
-            attacker.bite_cooldown_until = now_seconds + BITE_COOLDOWN_SECONDS
-            bite_immunity.add(attacker.player_id)
             bite_messages.append(
                 f"P{attacker.player_id} bit P{defender.player_id} (+{stolen})"
             )
@@ -673,7 +695,7 @@ def gather_collision_victims(
                 victims.add(b.player_id)
 
     for snake in alive:
-        if snake.player_id in victims:
+        if snake.player_id in victims or snake.player_id in bite_immunity:
             continue
         if now_seconds < snake.invulnerable_until:
             continue
@@ -715,8 +737,7 @@ def wait_with_events(clock, seconds):
     while (pygame.time.get_ticks() - start) < int(seconds * 1000):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_app()
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 return False
         clock.tick(FPS)
@@ -758,7 +779,7 @@ def run_single_round(screen, clock, num_players, round_index, round_wins):
     round_start_ms = pygame.time.get_ticks()
 
     while running:
-        dt = clock.tick(FPS) / 1000.0
+        dt = min(clock.tick(FPS) / 1000.0, MAX_FRAME_SECONDS)
         tick_accumulator += dt
         now_seconds = pygame.time.get_ticks() / 1000.0
         elapsed = (pygame.time.get_ticks() - round_start_ms) / 1000.0
@@ -787,8 +808,7 @@ def run_single_round(screen, clock, num_players, round_index, round_wins):
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_app()
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 return players, [], False
             process_direction_key(event, players)
@@ -832,6 +852,8 @@ def run_single_round(screen, clock, num_players, round_index, round_wins):
             for snake in players:
                 if snake.player_id in victims:
                     apply_damage(snake, players, now_seconds)
+            for snake in players:
+                relocate_if_out_of_bounds(snake, players)
 
             living = sum(1 for snake in players if snake.alive)
             if living <= 1:
@@ -860,10 +882,10 @@ def run_single_round(screen, clock, num_players, round_index, round_wins):
     return players, winners, True
 
 
-def render_result_overlay(screen, players, round_wins, winners):
+def render_result_overlay(screen, players, round_wins, winners, round_index):
     now_seconds = pygame.time.get_ticks() / 1000.0
     draw_board(screen, players, [], None)
-    draw_hud(screen, players, round_wins, 0, 0, now_seconds, None)
+    draw_hud(screen, players, round_wins, round_index, 0, now_seconds, None)
     if len(winners) == 1:
         winner_player = winners[0] + 1
         draw_center_message(screen, f"Round Winner: P{winner_player}")
@@ -877,11 +899,11 @@ def render_result_overlay(screen, players, round_wins, winners):
 
 def render_match_winner(screen, winner_index):
     screen.fill(BLACK)
-    draw_center_message(
-        screen,
-        f"Match Winner: P{winner_index + 1}",
-        "Press any key to return (ESC also works)",
-    )
+    if winner_index is None:
+        title = "Match Draw"
+    else:
+        title = f"Match Winner: P{winner_index + 1}"
+    draw_center_message(screen, title, "Press any key to return (ESC also works)")
     pygame.display.flip()
 
 
@@ -889,22 +911,39 @@ def wait_for_any_key(clock):
     while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_app()
             if event.type == pygame.KEYDOWN:
                 return
         clock.tick(FPS)
+
+
+def unique_leader(round_wins):
+    """Index of the single player with the most round wins, or None on a tie."""
+    top_score = max(round_wins)
+    leaders = [idx for idx, score in enumerate(round_wins) if score == top_score]
+    return leaders[0] if len(leaders) == 1 else None
+
+
+def match_outcome(round_wins, rounds_played):
+    """Return (finished, winner_index_or_None) after a round.
+
+    The match ends when someone reaches TARGET_ROUND_WINS or MAX_ROUNDS were
+    played. A tie at the top ends the match as a draw instead of favouring
+    the lowest player number.
+    """
+    reached_target = max(round_wins) >= TARGET_ROUND_WINS
+    if not reached_target and rounds_played < MAX_ROUNDS:
+        return False, None
+    return True, unique_leader(round_wins)
 
 
 def snake_arena_game(screen, num_players):
     clock = pygame.time.Clock()
     num_players = max(2, min(4, num_players))
     round_wins = [0 for _ in range(num_players)]
-    round_index = 0
     match_winner = None
 
-    while round_index < MAX_ROUNDS and match_winner is None:
-        round_index += 1
+    for round_index in range(1, MAX_ROUNDS + 1):
         players, winners, keep_running = run_single_round(
             screen, clock, num_players, round_index, round_wins
         )
@@ -914,19 +953,13 @@ def snake_arena_game(screen, num_players):
         for idx in winners:
             round_wins[idx] += 1
 
-        for idx, score in enumerate(round_wins):
-            if score >= TARGET_ROUND_WINS:
-                match_winner = idx
-                break
-
-        render_result_overlay(screen, players, round_wins, winners)
+        render_result_overlay(screen, players, round_wins, winners, round_index)
         if not wait_with_events(clock, ROUND_RESULT_SECONDS):
             return
 
-    if match_winner is None:
-        top_score = max(round_wins)
-        tied = [idx for idx, score in enumerate(round_wins) if score == top_score]
-        match_winner = tied[0]
+        finished, match_winner = match_outcome(round_wins, round_index)
+        if finished:
+            break
 
     render_match_winner(screen, match_winner)
     wait_for_any_key(clock)

@@ -1,90 +1,99 @@
 from unittest.mock import patch
 
-from platformer import Coin, Game, Platform, Player, PowerUp
+import pygame
+
+from platformer import Coin, Game, Invincibility, Platform, Player, PowerUp
+
+CONTROLS = {"left": pygame.K_a, "right": pygame.K_d, "up": pygame.K_w}
+RED = (255, 0, 0)
+WHITE = (255, 255, 255)
+
+
+def make_player():
+    return Player(100, 100, CONTROLS, RED)
 
 
 def test_player_initialization():
-    player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
-    assert player.rect.x == 75
-    assert player.rect.y == 75
-    assert player.controls == {"left": "a", "right": "d", "jump": "w"}
-    assert player.original_color == (255, 0, 0)
+    player = make_player()
+    assert player.rect.topleft == (75, 75)
+    assert player.controls == CONTROLS
+    assert player.original_color == RED
 
 
 def test_game_initialization():
     game = Game()
-    assert game.players == []
-    assert game.platforms == []
-    assert game.coins == []
-    assert game.power_ups == []
+    assert (game.players, game.platforms, game.coins, game.power_ups) == (
+        [],
+        [],
+        [],
+        [],
+    )
 
 
 def test_powerup_initialization():
-    powerup = PowerUp(100, 100, "DoubleScore")
-    assert powerup.rect.x == 90
-    assert powerup.rect.y == 90
-    assert powerup.powerup_type == "DoubleScore"
+    kind = Invincibility()
+    powerup = PowerUp(100, 100, kind)
+    assert powerup.rect.topleft == (90, 90)
+    assert powerup.powerup_type == kind
 
 
 def test_coin_initialization():
     coin = Coin(100, 100)
-    assert coin.rect.x == 90
-    assert coin.rect.y == 90
+    assert coin.rect.topleft == (90, 90)
 
 
 def test_platform_initialization():
     platform = Platform(100, 100, 200, 20)
-    assert platform.rect.x == 100
-    assert platform.rect.y == 100
-    assert platform.rect.width == 200
-    assert platform.rect.height == 20
+    assert tuple(platform.rect) == (100, 100, 200, 20)
 
 
-def test_player_color_change_on_powerup():
-    game = Game()
-    player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
-    game.players.append(player)
-    powerup = PowerUp(100, 100, "Invincibility")
-    game.power_ups.append(powerup)
+def test_player_color_changes_on_invincibility():
+    game = Game(players=[make_player()], power_ups=[PowerUp(100, 100, Invincibility())])
     game.update()
-    assert player.image.get_at((0, 0)) == (
-        255,
-        255,
-        255,
-    )  # Check if player color changed to white
+    assert tuple(game.players[0].image.get_at((0, 0)))[:3] == WHITE
+    assert game.power_ups == []
 
 
-def test_score_increase_on_coin_pickup():
-    game = Game()
-    player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
-    game.players.append(player)
-    coin = Coin(100, 100)
-    game.coins.append(coin)
-    initial_score = game.total_score
+def test_score_increases_on_coin_pickup():
+    game = Game(players=[make_player()], coins=[Coin(100, 100)])
     game.update()
-    assert game.total_score == initial_score + 1  # Check if score increased by 1
+    assert game.total_score == 1
+    assert game.coins == []
 
 
-def test_player_color_reset_after_powerup_ends():
-    with patch("time.time", return_value=0):  # Mock time.time() to always return 0
-        game = Game()
-        player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
-        game.players.append(player)
-        powerup = PowerUp(100, 100, "Invincibility")
-        game.power_ups.append(powerup)
+def test_every_overlapping_coin_is_collected():
+    # Regression: removing from the list while iterating skipped every other coin.
+    coins = [Coin(100, 100), Coin(102, 100), Coin(104, 100)]
+    game = Game(players=[make_player()], coins=coins)
+    game.update()
+    assert game.total_score == 3
+    assert game.coins == []
+
+
+def test_player_color_resets_after_powerup_ends():
+    with patch("time.time", return_value=0):
+        game = Game(
+            players=[make_player()], power_ups=[PowerUp(100, 100, Invincibility())]
+        )
         game.update()
-        assert player.image.get_at((0, 0)) == (
-            255,
-            255,
-            255,
-        )  # Check if player color changed to white
+        assert tuple(game.players[0].image.get_at((0, 0)))[:3] == WHITE
 
-    with patch(
-        "time.time", return_value=11
-    ):  # Mock time.time() to return 11, simulating the passage of 11 seconds
+    with patch("time.time", return_value=11):
         game.update()
-        assert player.image.get_at((0, 0)) == (
-            255,
-            0,
-            0,
-        )  # Check if player color reset to original color
+        assert tuple(game.players[0].image.get_at((0, 0)))[:3] == RED
+
+
+def test_reset_restores_controls_and_key_state():
+    p1 = make_player()
+    p2 = Player(
+        300,
+        100,
+        {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "up": pygame.K_UP},
+        RED,
+    )
+    game = Game(players=[p1, p2])
+    game.switch_player_controls()
+    assert p1.controls != CONTROLS
+    game.reset_player_controls()
+    assert p1.controls == CONTROLS
+    assert set(p1.key_pressed) == set(CONTROLS.values())

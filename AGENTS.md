@@ -27,8 +27,19 @@ This is a Pygame-based "Arcade" collection containing multiple minigames. The pr
     ```
 3.  **Registration**:
     - Import your game function in `game/main_menu.py`.
-    - Add a new entry to the `options` list in `main_menu()`.
-    - Add a new condition in the `pygame.K_RETURN` handling block to call your function.
+    - Append a `(label, function)` entry to the `GAMES` tuple. The menu builds its options and dispatch from it.
+4.  **Conventions**:
+    - ESC returns from your function to the menu; never call `pygame.quit()` when returning.
+    - On `pygame.QUIT` (window close) call `utils.runtime.quit_app()`.
+    - Use one `pygame.time.Clock()` per game loop and `utils.runtime.get_font(size)` for fonts. Do not create either every frame.
+    - Implement restart as a loop, not by calling the game function again recursively.
+    - Use top-level imports (`from utils.constants import ...`), not `from game.<module>`.
+
+### Testing
+
+- Tests live next to each game in `game/<game_name>/tests/` (shared ones in `game/tests/`).
+- The root `conftest.py` runs pygame headless and provides `screen` and `post_key` fixtures.
+- Run `uv run pytest`.
 
 ### Code Style
 

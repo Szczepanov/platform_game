@@ -1,5 +1,4 @@
 import random
-import sys
 
 import pygame
 
@@ -16,6 +15,7 @@ from utils.constants import (
     WHITE,
     YELLOW,
 )
+from utils.runtime import get_font, quit_app
 
 
 class CatcherPlayer:
@@ -95,7 +95,7 @@ class CatcherPlayer:
         )
 
         # Draw score above player
-        font = pygame.font.Font(None, 24)
+        font = get_font(24)
         score_text = font.render(str(self.score), True, WHITE)
         screen.blit(
             score_text,
@@ -180,7 +180,7 @@ class PowerUp(FallingItem):
             screen, WHITE, (self.x, self.y, self.size, self.size), 2, border_radius=5
         )
 
-        font = pygame.font.Font(None, 24)
+        font = get_font(24)
         text = font.render(label, True, WHITE)
         screen.blit(
             text,
@@ -191,9 +191,10 @@ class PowerUp(FallingItem):
         )
 
 
-def catcher_game(screen, num_players=2):
+def play_catcher_round(screen, num_players):
+    """Play one timed round. Returns True if the players asked to restart."""
     clock = pygame.time.Clock()
-    font = pygame.font.Font(None, 36)
+    font = get_font(36)
 
     # Initialize players
     players = []
@@ -211,23 +212,22 @@ def catcher_game(screen, num_players=2):
     items = []
     item_timer = 0
     powerup_timer = 0
-    game_duration = 30 * 60  # 60 seconds at 60 FPS
+    game_duration = 30 * 60  # 30 seconds at 60 FPS
     time_left = game_duration
     game_over = False
 
     running = True
     while running:
-        dt = clock.tick(60)
+        clock.tick(60)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_app()
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    return
+                    return False
                 if game_over and event.key == pygame.K_SPACE:
-                    return catcher_game(screen, num_players)
+                    return True
 
         if not game_over:
             time_left -= 1
@@ -298,8 +298,10 @@ def catcher_game(screen, num_players=2):
         # Draw controls info
         controls_y = 50
         for i, player in enumerate(players):
-            control_text = pygame.font.Font(None, 24).render(
-                f"P{i + 1}: {pygame.key.name(player.controls['left']).upper()}/{pygame.key.name(player.controls['right']).upper()}",
+            left = pygame.key.name(player.controls["left"]).upper()
+            right = pygame.key.name(player.controls["right"]).upper()
+            control_text = get_font(24).render(
+                f"P{i + 1}: {left}/{right}",
                 True,
                 player.color,
             )
@@ -359,3 +361,8 @@ def catcher_game(screen, num_players=2):
             )
 
         pygame.display.flip()
+
+
+def catcher_game(screen, num_players=2):
+    while play_catcher_round(screen, num_players):
+        pass
