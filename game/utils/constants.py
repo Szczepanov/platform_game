@@ -1,7 +1,8 @@
 # Constants
-import pygame
 import random
 import string
+
+import pygame
 
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 600
@@ -14,10 +15,11 @@ VIOLET = (128, 0, 128)
 ORANGE = (255, 165, 0)
 GRAY = (128, 128, 128)
 BLACK = (0, 0, 0)
-PLAYERS = {RED: {'left': pygame.K_LEFT, 'right': pygame.K_RIGHT, 'up': pygame.K_UP},
-           BLUE: {'left': pygame.K_a, 'right': pygame.K_d, 'up': pygame.K_w},
-           GRAY: {'left': pygame.K_j, 'right': pygame.K_l, 'up': pygame.K_i}
-           }
+PLAYERS = {
+    RED: {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "up": pygame.K_UP},
+    BLUE: {"left": pygame.K_a, "right": pygame.K_d, "up": pygame.K_w},
+    GRAY: {"left": pygame.K_j, "right": pygame.K_l, "up": pygame.K_i},
+}
 PLAYER_SIZE = 50
 PLAYER_SPEED = 0.5
 FINISH_LINE = SCREEN_WIDTH - PLAYER_SIZE
@@ -42,25 +44,27 @@ PLAYER2_KEYS = []
 PLAYER3_KEYS = []
 RACER_PLAYERS = []
 
+
 def initialize_racer_keys():
     """Initialize racer keys after pygame is properly initialized"""
     global AVAILABLE_KEYS, PLAYER1_KEYS, PLAYER2_KEYS, PLAYER3_KEYS, RACER_PLAYERS
-    
+
     if AVAILABLE_KEYS:  # Already initialized
         return
-    
+
     # Generate keys and mutate lists in place
     new_keys = [pygame.key.key_code(c) for c in string.ascii_lowercase + string.digits]
     AVAILABLE_KEYS.extend(new_keys)
-    
+
     all_keys = random.sample(AVAILABLE_KEYS, len(AVAILABLE_KEYS))
     third = len(all_keys) // 3
-    
+
     PLAYER1_KEYS.extend(all_keys[:third])  # First third for player 1
-    PLAYER2_KEYS.extend(all_keys[third:2*third])  # Second third for player 2
-    PLAYER3_KEYS.extend(all_keys[2*third:])  # Third third for player 3
-    
+    PLAYER2_KEYS.extend(all_keys[third : 2 * third])  # Second third for player 2
+    PLAYER3_KEYS.extend(all_keys[2 * third :])  # Third third for player 3
+
     RACER_PLAYERS.extend([PLAYER1_KEYS, PLAYER2_KEYS, PLAYER3_KEYS])
+
 
 # Racer Game settings
 FINISH_LINE_X = 670

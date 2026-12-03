@@ -1,3 +1,3 @@
-from common.src import *
+from common.src.powerup import PowerUpType
 
-__all__ = [PowerUpType, ]
+__all__ = ["PowerUpType"]

@@ -1,2 +1,3 @@
-from common.src.player import *
-from common.src.powerup import *
+from common.src.powerup import PowerUpType
+
+__all__ = ["PowerUpType"]

@@ -1,12 +1,13 @@
-from platformer import Player, Game, PowerUp, Coin, Platform
 from unittest.mock import patch
+
+from platformer import Coin, Game, Platform, Player, PowerUp
 
 
 def test_player_initialization():
-    player = Player(100, 100, {'left': 'a', 'right': 'd', 'jump': 'w'}, (255, 0, 0))
+    player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
     assert player.rect.x == 75
     assert player.rect.y == 75
-    assert player.controls == {'left': 'a', 'right': 'd', 'jump': 'w'}
+    assert player.controls == {"left": "a", "right": "d", "jump": "w"}
     assert player.original_color == (255, 0, 0)
 
 
@@ -19,10 +20,10 @@ def test_game_initialization():
 
 
 def test_powerup_initialization():
-    powerup = PowerUp(100, 100, 'DoubleScore')
+    powerup = PowerUp(100, 100, "DoubleScore")
     assert powerup.rect.x == 90
     assert powerup.rect.y == 90
-    assert powerup.powerup_type == 'DoubleScore'
+    assert powerup.powerup_type == "DoubleScore"
 
 
 def test_coin_initialization():
@@ -41,17 +42,21 @@ def test_platform_initialization():
 
 def test_player_color_change_on_powerup():
     game = Game()
-    player = Player(100, 100, {'left': 'a', 'right': 'd', 'jump': 'w'}, (255, 0, 0))
+    player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
     game.players.append(player)
-    powerup = PowerUp(100, 100, 'Invincibility')
+    powerup = PowerUp(100, 100, "Invincibility")
     game.power_ups.append(powerup)
     game.update()
-    assert player.image.get_at((0, 0)) == (255, 255, 255)  # Check if player color changed to white
+    assert player.image.get_at((0, 0)) == (
+        255,
+        255,
+        255,
+    )  # Check if player color changed to white
 
 
 def test_score_increase_on_coin_pickup():
     game = Game()
-    player = Player(100, 100, {'left': 'a', 'right': 'd', 'jump': 'w'}, (255, 0, 0))
+    player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
     game.players.append(player)
     coin = Coin(100, 100)
     game.coins.append(coin)
@@ -60,18 +65,26 @@ def test_score_increase_on_coin_pickup():
     assert game.total_score == initial_score + 1  # Check if score increased by 1
 
 
-
-
 def test_player_color_reset_after_powerup_ends():
-    with patch('time.time', return_value=0):  # Mock time.time() to always return 0
+    with patch("time.time", return_value=0):  # Mock time.time() to always return 0
         game = Game()
-        player = Player(100, 100, {'left': 'a', 'right': 'd', 'jump': 'w'}, (255, 0, 0))
+        player = Player(100, 100, {"left": "a", "right": "d", "jump": "w"}, (255, 0, 0))
         game.players.append(player)
-        powerup = PowerUp(100, 100, 'Invincibility')
+        powerup = PowerUp(100, 100, "Invincibility")
         game.power_ups.append(powerup)
         game.update()
-        assert player.image.get_at((0, 0)) == (255, 255, 255)  # Check if player color changed to white
+        assert player.image.get_at((0, 0)) == (
+            255,
+            255,
+            255,
+        )  # Check if player color changed to white
 
-    with patch('time.time', return_value=11):  # Mock time.time() to return 11, simulating the passage of 11 seconds
+    with patch(
+        "time.time", return_value=11
+    ):  # Mock time.time() to return 11, simulating the passage of 11 seconds
         game.update()
-        assert player.image.get_at((0, 0)) == (255, 0, 0)  # Check if player color reset to original color
+        assert player.image.get_at((0, 0)) == (
+            255,
+            0,
+            0,
+        )  # Check if player color reset to original color

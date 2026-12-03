@@ -3,6 +3,7 @@ import sys
 from dataclasses import dataclass
 
 import pygame
+
 from utils.constants import (
     BLACK,
     BLUE,
@@ -796,10 +797,14 @@ def run_single_round(screen, clock, num_players, round_index, round_wins):
             tick_accumulator -= tick_interval
             old_heads, planned_heads = move_snakes_one_tick(players, now_seconds)
 
-            food_multiplier = 2 if (
-                active_event is not None
-                and active_event.event_type == EVENT_DOUBLE_FOOD_SCORE
-            ) else 1
+            food_multiplier = (
+                2
+                if (
+                    active_event is not None
+                    and active_event.event_type == EVENT_DOUBLE_FOOD_SCORE
+                )
+                else 1
+            )
             collect_food(players, foods, food_multiplier)
 
             current_food_target = base_food_count + (

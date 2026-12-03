@@ -1,15 +1,28 @@
-import pygame
-import sys
 import random
+import sys
 import time
-from utils.constants import (SCREEN_WIDTH, SCREEN_HEIGHT, WHITE, YELLOW, GREEN, VIOLET, ORANGE, PLAYERS, POWERUP_SPAWN_INTERVAL, MAX_POWERUPS)
-from typing import Optional, List, Dict, Any
-from common import PowerUpType 
+from typing import Any, Dict, List
+
+import pygame
+
+from common import PowerUpType
+from utils.constants import (
+    GREEN,
+    MAX_POWERUPS,
+    ORANGE,
+    PLAYERS,
+    POWERUP_SPAWN_INTERVAL,
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+    VIOLET,
+    WHITE,
+    YELLOW,
+)
 
 
 class SwitchPlayers(PowerUpType):
     def __init__(self):
-        super().__init__(name='Switch Players')
+        super().__init__(name="Switch Players")
 
     def __repr__(self):
         return self.name
@@ -17,7 +30,7 @@ class SwitchPlayers(PowerUpType):
 
 class DoubleScore(PowerUpType):
     def __init__(self):
-        super().__init__(name='Double Score')
+        super().__init__(name="Double Score")
 
     def __repr__(self):
         return self.name
@@ -25,7 +38,7 @@ class DoubleScore(PowerUpType):
 
 class Invincibility(PowerUpType):
     def __init__(self):
-        super().__init__(name='Invincibility')
+        super().__init__(name="Invincibility")
 
     def __repr__(self):
         return self.name
@@ -33,7 +46,7 @@ class Invincibility(PowerUpType):
 
 class ShapeShift(PowerUpType):
     def __init__(self):
-        super().__init__(name='Shape Shift')
+        super().__init__(name="Shape Shift")
 
     def __repr__(self):
         return self.name
@@ -41,7 +54,7 @@ class ShapeShift(PowerUpType):
 
 class CoinSize(PowerUpType):
     def __init__(self):
-        super().__init__(name='Coin Size')
+        super().__init__(name="Coin Size")
 
     def __repr__(self):
         return self.name
@@ -54,13 +67,13 @@ class Coin(pygame.sprite.Sprite):
         self.scale_factor = scale_factor
         self.update_size()
         self.rect = self.image.get_rect(center=(x, y))
-    
+
     def update_size(self):
         """Update coin surface based on current scale_factor"""
         new_size = int(self.base_size * self.scale_factor)
         self.image = pygame.Surface((new_size, new_size))
         self.image.fill(YELLOW)  # Yellow color
-    
+
     def set_scale(self, scale_factor):
         """Set new scale factor and update coin size"""
         self.scale_factor = scale_factor
@@ -104,7 +117,9 @@ class Platform(pygame.sprite.Sprite):
                         self.image = self.original_image
                     else:
                         # Make the platform semi-transparent or invisible
-                        self.image = pygame.Surface(self.original_image.get_size(), pygame.SRCALPHA)
+                        self.image = pygame.Surface(
+                            self.original_image.get_size(), pygame.SRCALPHA
+                        )
                         self.image.fill((0, 0, 0, 0))  # Fully transparent
         else:
             # Ensure the platform is fully visible when not blinking
@@ -128,15 +143,17 @@ class Player(pygame.sprite.Sprite):
         self.current_color = color
         self.original_width = 50
         self.original_height = 50
-        self.image = pygame.Surface((self.original_width, self.original_height), pygame.SRCALPHA)
+        self.image = pygame.Surface(
+            (self.original_width, self.original_height), pygame.SRCALPHA
+        )
         self.original_image = self.image.copy()
         self.rect = self.image.get_rect(center=(x, y))
         self.vel_y = 0
         self.controls = controls
         self.original_controls = controls
         self.key_pressed = {key: False for key in controls.values()}
-        self.shape = 'rectangle'  # Default shape
-        self.scale_factor = 1.0    # Default scale
+        self.shape = "rectangle"  # Default shape
+        self.scale_factor = 1.0  # Default scale
 
         self.update_image()  # Initialize the image with the default shape
 
@@ -161,7 +178,7 @@ class Player(pygame.sprite.Sprite):
 
     def reset_shape_and_size(self):
         """Reset the player's shape and size to original."""
-        self.shape = 'rectangle'
+        self.shape = "rectangle"
         self.scale_factor = 1.0
         self.update_image()
 
@@ -175,14 +192,15 @@ class Player(pygame.sprite.Sprite):
         self.image = pygame.Surface((width, height), pygame.SRCALPHA)
 
         # Draw the current shape
-        if self.shape == 'circle':
-            pygame.draw.circle(self.image, self.current_color, (width // 2, height // 2), min(width, height) // 2)
-        elif self.shape == 'triangle':
-            points = [
-                (width // 2, 0),
-                (0, height),
-                (width, height)
-            ]
+        if self.shape == "circle":
+            pygame.draw.circle(
+                self.image,
+                self.current_color,
+                (width // 2, height // 2),
+                min(width, height) // 2,
+            )
+        elif self.shape == "triangle":
+            points = [(width // 2, 0), (0, height), (width, height)]
             pygame.draw.polygon(self.image, self.current_color, points)
         else:  # Default rectangle
             self.image.fill(self.current_color)
@@ -196,14 +214,14 @@ class Player(pygame.sprite.Sprite):
 
         # Move left/right
         keys = pygame.key.get_pressed()
-        if keys[self.controls['left']]:
+        if keys[self.controls["left"]]:
             self.rect.x -= 5
-        if keys[self.controls['right']]:
+        if keys[self.controls["right"]]:
             self.rect.x += 5
 
         # Jump
-        if keys[self.controls['up']] and not self.key_pressed.get(self.controls['up']):
-            self.vel_y = - 10
+        if keys[self.controls["up"]] and not self.key_pressed.get(self.controls["up"]):
+            self.vel_y = -10
 
         for control in self.controls.values():
             if keys[control]:
@@ -223,8 +241,13 @@ class Player(pygame.sprite.Sprite):
 
 
 class Game:
-    def __init__(self, players: List[Player] = None, power_ups: List[PowerUp] = None, coins: List[Coin] = None,
-                 platforms: List[Platform] = None):
+    def __init__(
+        self,
+        players: List[Player] = None,
+        power_ups: List[PowerUp] = None,
+        coins: List[Coin] = None,
+        platforms: List[Platform] = None,
+    ):
         self.level = 1
         self.active_powerups = {}  # Dictionary to track multiple active powerups {powerup_type: start_time}
         self.total_score = 0
@@ -243,56 +266,88 @@ class Game:
             coin_x = random.randint(0, SCREEN_WIDTH)
             coin_y = random.randint(0, SCREEN_HEIGHT)
             # Check if DoubleScore is active
-            double_score_active = any(isinstance(powerup_instance, DoubleScore) and time.time() - start_time <= 10 
-                                     for powerup_instance, start_time in self.active_powerups.items())
+            double_score_active = any(
+                isinstance(powerup_instance, DoubleScore)
+                and time.time() - start_time <= 10
+                for powerup_instance, start_time in self.active_powerups.items()
+            )
             # Check if CoinSize is active
-            coin_size_active = any(isinstance(powerup_instance, CoinSize) and time.time() - start_time <= 10 
-                                     for powerup_instance, start_time in self.active_powerups.items())
-            
+            coin_size_active = any(
+                isinstance(powerup_instance, CoinSize)
+                and time.time() - start_time <= 10
+                for powerup_instance, start_time in self.active_powerups.items()
+            )
+
             # Create coin with appropriate scale
             coin_scale = 3.0 if coin_size_active else 1.0
             coin = Coin(coin_x, coin_y, scale_factor=coin_scale)
-            
+
             if double_score_active:
                 coin.image.fill(ORANGE)
             else:
                 coin.image.fill(YELLOW)
             # Check if coin is spawned inside a platform
-            if not any(coin.rect.colliderect(platform.rect) for platform in self.platforms):
+            if not any(
+                coin.rect.colliderect(platform.rect) for platform in self.platforms
+            ):
                 self.coins.append(coin)
                 self.coin_spawn_time = time.time()
 
     def spawn_power_ups(self):
         # Spawn power-ups
-        if time.time() - self.power_up_spawn_time > POWERUP_SPAWN_INTERVAL and len(self.power_ups) < MAX_POWERUPS:
+        if (
+            time.time() - self.power_up_spawn_time > POWERUP_SPAWN_INTERVAL
+            and len(self.power_ups) < MAX_POWERUPS
+        ):
             # Try to find a non-overlapping position
             max_attempts = 10
             for _ in range(max_attempts):
                 power_up_x = random.randint(0, SCREEN_WIDTH)
                 power_up_y = random.randint(0, SCREEN_HEIGHT)
-                
+
                 # Check if position overlaps with existing powerups
-                new_powerup_rect = pygame.Rect(power_up_x, power_up_y, 30, 30)  # Assuming powerup size is 30x30
-                overlaps = any(new_powerup_rect.colliderect(power_up.rect) for power_up in self.power_ups)
-                
+                new_powerup_rect = pygame.Rect(
+                    power_up_x, power_up_y, 30, 30
+                )  # Assuming powerup size is 30x30
+                overlaps = any(
+                    new_powerup_rect.colliderect(power_up.rect)
+                    for power_up in self.power_ups
+                )
+
                 if not overlaps:
-                    power_up = PowerUp(power_up_x, power_up_y, random.choice([DoubleScore(), Invincibility(), SwitchPlayers(), ShapeShift(), CoinSize()]))
+                    power_up = PowerUp(
+                        power_up_x,
+                        power_up_y,
+                        random.choice(
+                            [
+                                DoubleScore(),
+                                Invincibility(),
+                                SwitchPlayers(),
+                                ShapeShift(),
+                                CoinSize(),
+                            ]
+                        ),
+                    )
                     self.power_ups.append(power_up)
                     self.power_up_spawn_time = time.time()
                     break  # Exit loop after successful spawn
 
     def spawn_platforms(self):
         if self.total_score // 20 > self._last_score // 20:
-            self.platforms.append(Platform(random.randint(0, SCREEN_WIDTH - 100),
-                                           random.randint(0, SCREEN_HEIGHT - 10),
-                                           100,
-                                           10))
+            self.platforms.append(
+                Platform(
+                    random.randint(0, SCREEN_WIDTH - 100),
+                    random.randint(0, SCREEN_HEIGHT - 10),
+                    100,
+                    10,
+                )
+            )
             self._last_score = self.total_score
 
     def switch_player_controls(self):
         temp_controls = self.players[-1].controls.copy()
         for i in range(len(self.players) - 1, 0, -1):
-            self.players[i].set_controls(self.players[i-1].controls.copy())
+            self.players[i].set_controls(self.players[i - 1].controls.copy())
         self.players[0].set_controls(temp_controls.copy())
 
     def reset_player_controls(self):
@@ -313,14 +368,19 @@ class Game:
             for platform in self.platforms:
                 if pygame.sprite.collide_rect(player, platform):
                     # Check if Invincibility is active
-                    invincibility_active = any(isinstance(powerup_instance, Invincibility) and time.time() - start_time <= 10 
-                                             for powerup_instance, start_time in self.active_powerups.items())
+                    invincibility_active = any(
+                        isinstance(powerup_instance, Invincibility)
+                        and time.time() - start_time <= 10
+                        for powerup_instance, start_time in self.active_powerups.items()
+                    )
                     # Only reset the game if the platform is not blinking and player is not invincible
                     if not platform.blinking and not invincibility_active:
                         self.reset_game()
             for power_up in self.power_ups:
                 if pygame.sprite.collide_rect(player, power_up):
-                    self.active_powerups[power_up.powerup_type] = time.time()  # Store powerup instance as key
+                    self.active_powerups[power_up.powerup_type] = (
+                        time.time()
+                    )  # Store powerup instance as key
 
                     # Apply the power-up effects for newly collected powerup only
                     if isinstance(power_up.powerup_type, Invincibility):
@@ -336,26 +396,32 @@ class Game:
                             coin.set_scale(3.0)
                     elif isinstance(power_up.powerup_type, ShapeShift):
                         # Choose random shape
-                        shape = random.choice(['circle', 'triangle'])
+                        shape = random.choice(["circle", "triangle"])
                         # Choose size adjustment
-                        size_change = random.choice(['increase', 'decrease'])
-                        if size_change == 'increase':
+                        size_change = random.choice(["increase", "decrease"])
+                        if size_change == "increase":
                             scale_factor = 1.1  # Increase size by 10%
                         else:
                             scale_factor = 0.7  # Decrease size by 30%
                         # Apply to all players
                         for p in self.players:
                             p.change_shape_and_size(shape, scale_factor)
-                    
+
                     # After applying new powerup effects, ensure CoinSize coins stay 3x bigger and DoubleScore coins stay orange if still active
-                    double_score_active = any(isinstance(powerup_instance, DoubleScore) for powerup_instance in self.active_powerups.keys())
-                    coin_size_active = any(isinstance(powerup_instance, CoinSize) for powerup_instance in self.active_powerups.keys())
-                    
+                    double_score_active = any(
+                        isinstance(powerup_instance, DoubleScore)
+                        for powerup_instance in self.active_powerups.keys()
+                    )
+                    coin_size_active = any(
+                        isinstance(powerup_instance, CoinSize)
+                        for powerup_instance in self.active_powerups.keys()
+                    )
+
                     # Apply scaling first
                     if coin_size_active:
                         for coin in self.coins:
                             coin.set_scale(3.0)
-                    
+
                     # Apply color last to prevent overwriting
                     if double_score_active:
                         for coin in self.coins:
@@ -367,7 +433,7 @@ class Game:
             for powerup_type, start_time in self.active_powerups.items():
                 if time.time() - start_time > 10:
                     expired_powerups.append(powerup_type)
-                    
+
             # Remove expired powerups and reset their effects
             for powerup_instance in expired_powerups:
                 if isinstance(powerup_instance, SwitchPlayers):
@@ -389,8 +455,11 @@ class Game:
             for coin in self.coins:
                 if pygame.sprite.collide_rect(player, coin):
                     # Check if DoubleScore is active
-                    double_score_active = any(isinstance(powerup_instance, DoubleScore) and time.time() - start_time <= 10 
-                                             for powerup_instance, start_time in self.active_powerups.items())
+                    double_score_active = any(
+                        isinstance(powerup_instance, DoubleScore)
+                        and time.time() - start_time <= 10
+                        for powerup_instance, start_time in self.active_powerups.items()
+                    )
                     if double_score_active:
                         self.total_score += 2  # Double the score for each coin
                     else:
@@ -426,13 +495,18 @@ class Game:
         self.coin_spawn_time = time.time()
 
 
-
 def platformer_game(screen, num_players=2):
     # Create sprites
     players_list = list(PLAYERS.items())
-    players = [Player(SCREEN_WIDTH // random.randint(1, 8),
-                      SCREEN_HEIGHT // 3, p_controls, p_color)
-               for p_color, p_controls in players_list[:num_players]]
+    players = [
+        Player(
+            SCREEN_WIDTH // random.randint(1, 8),
+            SCREEN_HEIGHT // 3,
+            p_controls,
+            p_color,
+        )
+        for p_color, p_controls in players_list[:num_players]
+    ]
     # Font for displaying score
     font = pygame.font.Font(None, 36)
 
@@ -472,7 +546,9 @@ def platformer_game(screen, num_players=2):
         for i, (powerup_type, start_time) in enumerate(game.active_powerups.items()):
             remaining_time = 10 - int(time.time() - start_time)
             if remaining_time > 0:
-                timer_text = font.render(f"{str(powerup_type)}: {remaining_time}s", True, YELLOW)
+                timer_text = font.render(
+                    f"{str(powerup_type)}: {remaining_time}s", True, YELLOW
+                )
                 screen.blit(timer_text, (10, 10 + i * 30))
 
         level_text = font.render(f"Level: {game.level}", True, YELLOW)

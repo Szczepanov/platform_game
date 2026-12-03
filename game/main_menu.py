@@ -1,6 +1,7 @@
 import sys
 
 import pygame
+
 from catcher import catcher_game
 from cooperative import cooperative_platformer_game
 from jumper import jumper_game
