@@ -37,3 +37,27 @@ Sound, online play, saved high scores, gamepads.
 ## Left to the builder
 Exact tuning (speeds, sizes, arena layouts), pick-up types in Paint Party, and bot behaviour.
 Bots should be beatable but not trivial.
+
+## Addendum: Turbo Track (kart racer)
+Requested after the first four: a race on a track to a finish line, with power-ups and debuffs,
+in the spirit of kart racers. It uses its own items, names and look; it is not a copy of any
+existing game.
+
+- **Approach (agreed):** top-down, the whole track on one 800×600 screen. Rejected: split-screen
+  (three views at 800×600 are too small) and pseudo-3D (too complex for the payoff).
+- **Field:** 1–3 humans; bots fill the grid to 4 karts.
+- **Controls:** the usual four keys per player. The kart accelerates by itself; left/right
+  steer, down brakes, up uses the held item. No fifth key, to avoid keyboard ghosting.
+- **Race:** 3 laps. Ordered hidden checkpoints stop shortcuts. Grass (off-track) slows karts.
+  3 track layouts, one picked at random.
+- **Items:** from crates on the track; one held at a time; karts further back get better items
+  (catch-up).
+  - Turbo: 2 s speed burst.
+  - Oil slick: dropped behind; whoever drives over it spins out.
+  - Bouncy ball: fired forward; bounces off walls twice; spins out whoever it hits.
+  - Shield: blocks one hit.
+- **Hazards:** mud patches (slow) and boost strips (fast).
+- **End:** finish-order screen; SPACE replays, ESC returns to the menu. A race has a time cap,
+  so it always ends. Karts that haven't finished are ranked by progress.
+- **Left to the builder:** tuning, track shapes, and bot driving (follow a racing line; use
+  items sensibly; beatable).

@@ -10,6 +10,7 @@ from paint_party import paint_party_game
 from platformer import platformer_game
 from racer import race_game
 from snake_arena import snake_arena_game
+from turbo_track import turbo_track_game
 from utils.constants import BLACK, FPS, SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
 from utils.runtime import APP_TITLE, get_font, quit_app
 
@@ -26,6 +27,7 @@ GAMES = (
     ("Start Paint Party", paint_party_game),
     ("Start Blob Volley", blob_volley_game),
     ("Start Hot Potato Bomb", hot_potato_game),
+    ("Start Turbo Track", turbo_track_game),
 )
 QUIT_LABEL = "Quit"
 

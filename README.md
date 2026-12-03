@@ -14,8 +14,9 @@ A collection of retro-style minigames built with Python and Pygame. This project
 - **Paint Party**: Paint the most floor tiles in 60 seconds; grab pick-ups, nobody gets knocked out.
 - **Blob Volley**: Side-view volleyball for 1v1 or 2v1 (the solo blob is bigger).
 - **Hot Potato Bomb**: Pass the ticking bomb by bumping into others before it pops.
+- **Turbo Track**: Top-down kart race on one shared screen: 3 laps, item crates (turbo, oil slick, bouncy ball, shield), mud and boost strips. Arrows/WASD/IJKL steer and brake; UP uses your item.
 
-Bounce Tanks, Paint Party, Blob Volley and Hot Potato Bomb fill empty spots with computer-controlled bots. Snake Arena always needs at least two keyboard players.
+Bounce Tanks, Paint Party, Blob Volley, Hot Potato Bomb and Turbo Track fill empty spots with computer-controlled bots. Snake Arena always needs at least two keyboard players.
 
 ## Requirements
 
